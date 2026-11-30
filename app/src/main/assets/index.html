@@ -168,13 +168,13 @@ details summary{cursor:pointer;font-weight:600;color:var(--g2);padding:4px 0}
         <label>Nét chữ khi in<select id="bold"><option value="0">Thường</option><option value="1" selected>Đậm</option><option value="2">Rất đậm</option></select></label>
         <label>Độ đậm (ngưỡng đen 60–230)<input id="th" type="number" min="60" max="230" value="190"></label>
         <label>Đẩy giấy thêm trước khi cắt (mm)<input id="feed" type="number" min="0" max="40" value="0"></label>
-        <label>Bỏ bớt lề đầu tem (mm)<input id="trim" type="number" min="0" max="20" value="0"></label>
+        <label>Khoảng cách đầu in tới dao cắt (mm)<input id="gap" type="number" min="0" max="25" value="12"></label>
       </div>
       <div class="row">
         <label class="ck"><input type="checkbox" id="cut" checked> Cắt giấy sau mỗi tem</label>
         <label class="ck"><input type="checkbox" id="flip"> Xoay ngược tem nẹp</label>
       </div>
-      <p class="hint">Bỏ bớt lề đầu tem: nếu tem ra dài hơn khổ thật (vì máy cắt nằm cách đầu in một đoạn), tăng số này cho tem ngắn lại đúng khổ.</p>
+      <p class="hint">Khoảng cách đầu in tới dao cắt: đoạn giấy này luôn thành lề trắng ở đầu tem, nên app tự bớt phần trắng tương ứng để tem ra đúng khổ. Tem ra dài hơn khổ thật thì tăng số này, ngắn hơn thì giảm.</p>
     </details>
   </section>
 </main>
@@ -2501,7 +2501,7 @@ const dmy = iso => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || ''); retu
 let TYPE = 'thuong';
 const FIELDS = ['name', 'price', 'unit', 'cprice', 'cqty', 'km', 'd1', 'd2', 'code', 'loc', 'copies', 'kmstyle', 'kmsize', 'oprice', 'origin', 'plu'];
 const CHECKS = ['qr', 'stamp', 'star', 'xx'];
-const SETS = ['pw', 'th', 'bold', 'feed', 'trim', 'cut', 'flip', 'printer', 'ip'];
+const SETS = ['pw', 'th', 'bold', 'feed', 'gap', 'cut', 'flip', 'printer', 'ip'];
 
 function form() {
   const f = { type: TYPE };
@@ -2557,18 +2557,22 @@ function star(x, W, H) { font(x, 22, 400); x.fillText('★', W - 34, H - 14); }
 function nowStr() { const d = new Date(); return pad(d.getDate()) + '/' + pad(d.getMonth() + 1) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()); }
 
 function drawThuong(f, W) {
+  // 12 mm đầu tem để trắng: phần này là đoạn giấy giữa đầu in và dao cắt (giống tem app công ty)
   const H = 40 * DPM, [c, x] = cv(W, H), price = num(f.price), cp = num(f.cprice), qty = num(f.cqty), unit = f.unit.trim() || 'Gói';
   const save = cp && qty && price * qty > cp ? price * qty - cp : 0;
   const hasCase = cp > 0;
-  if (price) priceSplit(x, W, hasCase ? (save ? 112 : 128) : 148, price, unit, 112, 46);
-  font(x, 26, 400);
-  if (save) center(x, 'Mua Thùng tiết kiệm: ' + money(save) + 'đ', W, 154);
-  if (hasCase) { font(x, 26, 400, FONT, 'italic'); center(x, '(' + money(cp) + 'đ/Thùng)', W, save ? 186 : 172); }
-  const qrOn = f.qr && f.code.trim(), nx = qrOn ? 112 : 24, nw = W - nx - 40;
-  if (qrOn) qrDraw(x, f.code.trim(), 22, 222, 80);
-  const nm = wrapFit(x, f.name.toUpperCase(), 25, nw, 2, 400);
-  font(x, nm.size, 400); nm.lines.forEach((l, i) => x.fillText(l, nx, 244 + i * (nm.size + 3)));
-  if (f.loc.trim()) { font(x, 17, 400, '"Times New Roman", "Liberation Serif", serif'); x.fillText(f.loc.trim(), nx, 244 + nm.lines.length * (nm.size + 3) + 2); }
+  // bố cục theo 3 trường hợp: chỉ giá lẻ / có giá thùng / có giá thùng + tiết kiệm
+  const L = save ? { pb: 168, big: 92, sm: 42, sv: 194, cs: 220, ny: 250, ns: 26, qy: 226, qs: 70 }
+    : hasCase ? { pb: 178, big: 104, sm: 46, cs: 208, ny: 246, ns: 27, qy: 222, qs: 74 }
+    : { pb: 196, big: 128, sm: 54, ny: 238, ns: 30, qy: 214, qs: 78 };
+  if (price) priceSplit(x, W, L.pb, price, unit, L.big, L.sm);
+  if (save) { font(x, 24, 400); fit(x, 'Mua Thùng tiết kiệm: ' + money(save) + 'đ', 24, W - 40, 400); center(x, 'Mua Thùng tiết kiệm: ' + money(save) + 'đ', W, L.sv); }
+  if (hasCase) { const t = '(' + money(cp) + 'đ/Thùng)'; font(x, save ? 24 : 26, 400, FONT, 'italic'); center(x, t, W, L.cs); }
+  const qrOn = f.qr && f.code.trim(), nx = qrOn ? L.qs + 34 : 24, nw = W - nx - 20;
+  if (qrOn) qrDraw(x, f.code.trim(), 22, L.qy, L.qs);
+  const nm = wrapFit(x, f.name.toUpperCase(), L.ns, nw, 2, 400), lh = nm.size + 4;
+  font(x, nm.size, 400); nm.lines.forEach((l, i) => x.fillText(l, nx, L.ny + i * lh));
+  if (f.loc.trim()) { font(x, 19, 400, '"Times New Roman", "Liberation Serif", serif'); x.fillText(f.loc.trim(), nx, Math.min(H - 20, L.ny + (nm.lines.length - 1) * lh + 25)); }
   if (f.star) star(x, W, H);
   return c;
 }
@@ -2698,7 +2702,7 @@ function forPrint(c, f, s) {
 
 // ---------- lệnh ESC/POS ----------
 function escpos(img, s, copies) {
-  const W = img.width, H = img.height, wb = W >> 3, th = +s.th || 160, trim = Math.min(H - 8, Math.round((+s.trim || 0) * DPM));
+  const W = img.width, H = img.height, wb = W >> 3, th = +s.th || 160;
   const d = img.getContext('2d').getImageData(0, 0, W, H).data, out = [0x1B, 0x40, 0x1B, 0x61, 0x00];
   // ảnh đen trắng + làm dày nét (giống tem của app công ty)
   let dk = new Uint8Array(W * H);
@@ -2709,6 +2713,10 @@ function escpos(img, s, copies) {
     for (let y = 0; y < H; y++) for (let xx = 0; xx < W; xx++) { const i = y * W + xx; if (dk[i]) continue; if ((xx > 0 && dk[i - 1]) || (pass > 0 && y > 0 && dk[i - W])) n[i] = 1; }
     dk = n;
   }
+  // máy cắt nằm cách đầu in một đoạn: đoạn đó tự thành lề trắng đầu tem,
+  // nên bỏ bớt phần trắng ở đầu ảnh tương ứng (chỉ bỏ phần trắng, không cắt chữ)
+  let ink = 0; while (ink < H) { let any = 0; for (let i = ink * W, e = i + W; i < e; i++) if (dk[i]) { any = 1; break; } if (any) break; ink++; }
+  const gapv = s.gap === undefined || s.gap === '' ? 12 : +s.gap, trim = Math.max(0, Math.min(Math.round(gapv * DPM), ink - 4, H - 8));
   const block = [];
   for (let y0 = trim; y0 < H; y0 += 128) {
     const h = Math.min(128, H - y0);
