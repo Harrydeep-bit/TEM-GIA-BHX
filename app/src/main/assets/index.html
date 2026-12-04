@@ -94,7 +94,7 @@ details summary{cursor:pointer;font-weight:600;color:var(--g2);padding:4px 0}
     <div class="btns"><button class="btn blue" id="ploadbtn">Nạp file thông tin tem giá (.xlsx)</button><button class="btn gray" id="preset">Dùng lại dữ liệu gốc</button></div>
     <input type="file" id="pfile" accept=".xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel" hidden>
     <div class="msg" id="pmsg2"></div>
-    <p class="hint">File cần các cột: Mã sản phẩm, Tên sản phẩm, Giá cũ, Giá mới, Ngày thay đổi giá, Nội dung thông điệp. Mỗi sản phẩm app lấy dòng có ngày mới nhất. Khi chọn sản phẩm, app tự điền giá và chọn kiểu tem phù hợp.</p>
+    <p class="hint">File cần các cột: Mã sản phẩm, Tên sản phẩm, Giá cũ, Giá mới, Ngày thay đổi giá, Nội dung thông điệp. Mỗi sản phẩm app lấy dòng có ngày mới nhất. Nạp thêm file trong cùng tháng thì app cộng dồn vào dữ liệu đã nạp (không xóa), sang tháng mới thì thay bằng dữ liệu tháng mới. Khi chọn sản phẩm, app tự điền giá và chọn kiểu tem phù hợp.</p>
   </section>
 
   <section class="card">
@@ -112,6 +112,11 @@ details summary{cursor:pointer;font-weight:600;color:var(--g2);padding:4px 0}
       <label>Giá 1 thùng (đồng, để trống nếu không có)<input id="cprice" inputmode="numeric" placeholder="140000"></label>
       <label class="only t-thuong">Số đơn vị / thùng (để tính tiết kiệm)<input id="cqty" inputmode="numeric" placeholder="30"></label>
     </div>
+    <div class="row only t-thuong t-nep">
+      <label>Giá quy đổi (vd giá 1 Kg; để trống thì không in)<input id="kprice" inputmode="numeric" placeholder="35800"></label>
+      <label>Tính theo<input id="kunit" value="Kg" placeholder="Kg, Lít, 100g…"></label>
+    </div>
+    <div class="btns only t-thuong t-nep"><button class="btn gray" id="kcalc" type="button">Tự tính giá quy đổi theo tên SP</button></div>
     <div class="only t-km" style="flex-direction:column;gap:10px">
       <div class="row">
         <label>Kiểu tem khuyến mãi<select id="kmstyle">
@@ -2499,7 +2504,7 @@ const num = v => { const x = parseFloat(String(v || '').replace(/[^\d]/g, '')); 
 const pad = x => (x < 10 ? '0' : '') + x;
 const dmy = iso => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || ''); return m ? m[3] + '/' + m[2] + '/' + m[1] : ''; };
 let TYPE = 'thuong';
-const FIELDS = ['name', 'price', 'unit', 'cprice', 'cqty', 'km', 'd1', 'd2', 'code', 'loc', 'copies', 'kmstyle', 'kmsize', 'oprice', 'origin', 'plu'];
+const FIELDS = ['name', 'price', 'unit', 'cprice', 'cqty', 'kprice', 'kunit', 'km', 'd1', 'd2', 'code', 'loc', 'copies', 'kmstyle', 'kmsize', 'oprice', 'origin', 'plu'];
 const CHECKS = ['qr', 'stamp', 'star', 'xx'];
 const SETS = ['pw', 'th', 'bold', 'feed', 'gap', 'cut', 'flip', 'printer', 'ip'];
 
@@ -2511,6 +2516,7 @@ function form() {
 }
 function setForm(f) {
   if (f.type) setType(f.type, true);
+  if (f.kprice === undefined) { f = Object.assign({ kprice: '', kunit: 'Kg' }, f); } KAUTO = false;
   FIELDS.forEach(k => { if (f[k] !== undefined) $(k).value = f[k]; });
   CHECKS.forEach(k => { if (f[k] !== undefined) $(k).checked = f[k]; });
   draw();
@@ -2553,6 +2559,35 @@ function priceSplit(x, W, base, price, unit, bigSize, smallSize, allBig) {
   font(x, bs, 700); x.fillText(big, x0, base);
   font(x, ss, 400); x.fillText(small, x0 + wb + 6, base);
 }
+// "(140.000đ/Thùng)", "(35.800đ/Kg)" hoặc cả hai
+function subLine(f) {
+  const cp = num(f.cprice), kp = num(f.kprice), parts = [];
+  if (cp) parts.push(money(cp) + 'đ/Thùng');
+  if (kp) parts.push(money(kp) + 'đ/' + ((f.kunit || '').trim() || 'Kg'));
+  return parts.length ? '(' + parts.join(' - ') + ')' : '';
+}
+// đoán khối lượng / dung tích từ tên SP: "TÚI 5KG" → 5 Kg, "GÓI 500G" → 0,5 Kg, "CHAI 330ML" → 0,33 Lít, "20GX24" → 0,48 Kg
+function sizeOf(name) {
+  const s = String(name || '').toUpperCase().replace(/,/g, '.');
+  let m = /(\d+(?:\.\d+)?)\s*(KG|GR|G|LÍT|LIT|ML|L)\s*[X*]\s*(\d+)(?!\d|\.\d|\s*(?:KG|GR|G|LÍT|LIT|ML|L)(?![A-ZÀ-Ỹ]))/.exec(s);
+  let mul = 1;
+  if (m) mul = +m[3]; else m = /(\d+(?:\.\d+)?)\s*(KG|GR|G|LÍT|LIT|ML|L)(?![A-ZÀ-Ỹ])/.exec(s);
+  if (!m) return null;
+  const v = +m[1] * mul, u = m[2];
+  if (!v) return null;
+  if (u === 'KG') return { q: v, u: 'Kg' };
+  if (u === 'G' || u === 'GR') return { q: v / 1000, u: 'Kg' };
+  if (u === 'ML') return { q: v / 1000, u: 'Lít' };
+  return { q: v, u: 'Lít' };
+}
+let KAUTO = false; // giá quy đổi do app tự tính → đổi giá bán thì tính lại theo
+function autoK(quiet) {
+  const price = num($('price').value), sz = sizeOf($('name').value);
+  if (!price || !sz) { if (quiet && KAUTO) $('kprice').value = ''; if (!quiet) show('msg', 'bad', 'Không tự tính được: cần có giá bán và tên SP có khối lượng/dung tích (vd 5KG, 500G, 1L, 330ML). Anh nhập tay vào ô Giá quy đổi.'); return false; }
+  $('kprice').value = Math.round(price / sz.q); $('kunit').value = sz.u; KAUTO = true;
+  if (!quiet) show('msg', 'ok', 'Giá quy đổi: ' + money(price / sz.q) + 'đ/' + sz.u + ' (' + money(price) + 'đ ÷ ' + String(+sz.q.toFixed(3)).replace('.', ',') + ' ' + sz.u + ').');
+  draw(); return true;
+}
 function star(x, W, H) { font(x, 22, 400); x.fillText('★', W - 34, H - 14); }
 function nowStr() { const d = new Date(); return pad(d.getDate()) + '/' + pad(d.getMonth() + 1) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()); }
 
@@ -2560,14 +2595,15 @@ function drawThuong(f, W) {
   // 12 mm đầu tem để trắng: phần này là đoạn giấy giữa đầu in và dao cắt (giống tem app công ty)
   const H = 40 * DPM, [c, x] = cv(W, H), price = num(f.price), cp = num(f.cprice), qty = num(f.cqty), unit = f.unit.trim() || 'Gói';
   const save = cp && qty && price * qty > cp ? price * qty - cp : 0;
-  const hasCase = cp > 0;
-  // bố cục theo 3 trường hợp: chỉ giá lẻ / có giá thùng / có giá thùng + tiết kiệm
+  // dòng trong ngoặc dưới giá: giá thùng và/hoặc giá quy đổi (vd 35.800đ/Kg)
+  const sub = subLine(f), hasCase = !!sub;
+  // bố cục theo 3 trường hợp: chỉ giá lẻ / có dòng ngoặc (giá thùng, giá ký) / có thêm dòng tiết kiệm
   const L = save ? { pb: 168, big: 92, sm: 42, sv: 194, cs: 220, ny: 250, ns: 26, qy: 226, qs: 70 }
     : hasCase ? { pb: 178, big: 104, sm: 46, cs: 208, ny: 246, ns: 27, qy: 222, qs: 74 }
     : { pb: 196, big: 128, sm: 54, ny: 238, ns: 30, qy: 214, qs: 78 };
   if (price) priceSplit(x, W, L.pb, price, unit, L.big, L.sm);
   if (save) { font(x, 24, 400); fit(x, 'Mua Thùng tiết kiệm: ' + money(save) + 'đ', 24, W - 40, 400); center(x, 'Mua Thùng tiết kiệm: ' + money(save) + 'đ', W, L.sv); }
-  if (hasCase) { const t = '(' + money(cp) + 'đ/Thùng)'; font(x, save ? 24 : 26, 400, FONT, 'italic'); center(x, t, W, L.cs); }
+  if (hasCase) { fit(x, sub, save ? 24 : 26, W - 40, 400, FONT, 'italic'); center(x, sub, W, L.cs); }
   const qrOn = f.qr && f.code.trim(), nx = qrOn ? L.qs + 34 : 24, nw = W - nx - 20;
   if (qrOn) qrDraw(x, f.code.trim(), 22, L.qy, L.qs);
   const nm = wrapFit(x, f.name.toUpperCase(), L.ns, nw, 2, 400), lh = nm.size + 4;
@@ -2685,8 +2721,10 @@ function drawNep(f, W) {
   const L = 190 * DPM, H = W, [c, x] = cv(L, H), price = num(f.price), cp = num(f.cprice), unit = f.unit.trim() || 'Gói';
   const nm = wrapFit(x, f.name.toUpperCase(), 48, L - 120, 2, 400);
   font(x, nm.size, 400); nm.lines.forEach((l, i) => center(x, l, L, 62 + i * (nm.size + 6)));
-  if (price) priceSplit(x, L, cp ? 392 : 430, price, unit, 270, 104);
-  if (cp) { font(x, 54, 400); center(x, money(cp) + 'đ/Thùng', L, 470); }
+  const kp = num(f.kprice), kt = kp ? money(kp) + 'đ/' + (f.kunit.trim() || 'Kg') : '';
+  const line2 = [cp ? money(cp) + 'đ/Thùng' : '', kt ? '(' + kt + ')' : ''].filter(Boolean).join('   ');
+  if (price) priceSplit(x, L, line2 ? 392 : 430, price, unit, 270, 104);
+  if (line2) { fit(x, line2, 54, L - 80, 400); center(x, line2, L, 470); }
   if (f.star) star(x, L, H);
   return c;
 }
@@ -2818,8 +2856,8 @@ function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<':
 const PROMO0 = {"file":"thông tin tem giá.xlsx","at":"2026-11-25","items":{"1053057000084":{"n":"NƯỚC TƯƠNG CHINSU TỎI ỚT 330ML","o":22000,"p":23500,"d":"2026-11-25","why":"Thay đổi vị trí","m":""},"1053057000097":{"n":"NƯỚC TƯƠNG TAM THÁI TỬ NHẤT CA SÁNH ĐẬM CHAI 500ML","o":28000,"p":29500,"d":"2026-11-25","why":"Thay đổi vị trí","m":""},"1053058000058":{"n":"NƯỚC MẮM NAM NGƯ NHÃN VÀNG CHAI PET 650ML","o":49000,"p":59000,"d":"2026-11-25","why":"Thay đổi giá","m":""},"1053058000379":{"n":"NƯỚC CHẤM NAM NGƯ ỚT TỎI LÝ SƠN CHAI PET 300ML","o":29000,"p":35000,"d":"2026-11-25","why":"Thay đổi giá","m":"CHỈ 60.000Đ 2 CHAI"},"8934683008300":{"n":"CÀ PHÊ SỮA WAKE UP SÀI GÒN 456G (24x19G)","o":67500,"p":59000,"d":"2026-11-25","why":"Thay đổi giá","m":""},"8936017363307":{"n":"NƯỚC TƯƠNG TAM THÁI TỬ NHỊ CA CHINSU CHAI 500ML","o":8800,"p":9300,"d":"2026-11-25","why":"","m":""},"8936017364342":{"n":"NƯỚC MẮM NAM NGƯ CHAI PET 900ML*15","o":60500,"p":66000,"d":"2026-11-25","why":"Thay đổi giá","m":""},"1053047000089":{"n":"MÌ LY OMACHI XỐT BÒ HẦM CÓ THỊT 113G/114G","o":19300,"p":19500,"d":"2026-11-23","why":"Thay đổi giá","m":""},"1053047000259":{"n":"MÌ LY OMACHI SƯỜN HẦM NGŨ QUẢ CÓ THỊT 113G/115G/116G","o":19700,"p":20000,"d":"2026-11-23","why":"Thay đổi giá","m":""},"1053047000338":{"n":"MÌ KHOAI TÂY OMACHI SƯỜN HẦM NGŨ QUẢ HỘP 95G/96G","o":15500,"p":16200,"d":"2026-11-23","why":"Thay đổi giá","m":""},"1053047000339":{"n":"MÌ KHOAI TÂY OMACHI XỐT BÒ HẦM HỘP 93G/92G","o":15200,"p":15900,"d":"2026-11-23","why":"Thay đổi giá","m":""},"1053047000808":{"n":"MÌ OMACHI TÔM CHUA CAY THÁI/TÔM CÀNG GÓI 80G","o":9500,"p":9700,"d":"2026-11-23","why":"Thay đổi giá","m":""},"1053047000809":{"n":"MÌ LY OMACHI TÔM CHUA CAY THÁI 66G","o":12700,"p":12800,"d":"2026-11-23","why":"Thay đổi giá","m":""},"1053047000810":{"n":"MÌ LY OMACHI TÔM CHUA CAY THÁI CÓ THỊT 111G/112G","o":19700,"p":20000,"d":"2026-11-23","why":"Thay đổi giá","m":""},"1053047000811":{"n":"MÌ KH.TÂY OMACHI TÔM CH.CAY/TÔM CÀNG HỘP 91G/92G","o":15500,"p":16300,"d":"2026-11-23","why":"Thay đổi giá","m":""},"1053047001012":{"n":"MÌ KOKOMI TÔM CHUA CAY CHANH ỚT GÓI 75G","o":4800,"p":5000,"d":"2026-11-23","why":"Thay đổi giá","m":""},"1062849000029":{"n":"Cà phê sữa Vinacafe Gold Original 40gói x 20g","o":160000,"p":140000,"d":"2026-11-23","why":"Thay đổi giá","m":""},"8936017361143":{"n":"MÌ OMACHI SƯỜN HẦM NGŨ QUẢ GÓI 80G","o":9300,"p":9500,"d":"2026-11-23","why":"Thay đổi giá","m":""},"8936017364519":{"n":"MÌ OMACHI XỐT BÒ HẦM GÓI 80G/81G","o":9300,"p":9500,"d":"2026-11-23","why":"Thay đổi giá","m":""},"8936017365691":{"n":"MÌ TRỘN KHOAI TÂY OMACHI XỐT SPAGHETTI GÓI 91G/90G","o":10000,"p":10100,"d":"2026-11-23","why":"Thay đổi giá","m":""},"1053047000068":{"n":"Mì Omachi Special Bò Hầm Xốt Vang Gói 92G","o":10300,"p":10500,"d":"2026-11-21","why":"","m":""},"1053047000341":{"n":"MÌ OMACHI TRỘN XỐT SPAGHETTI HỘP 105G","o":17000,"p":18600,"d":"2026-11-21","why":"Thay đổi KM","m":""},"1053047000342":{"n":"MÌ OMACHI TRỘN XỐT TÔM PHÔ MAI TRỨNG MUỐI HỘP 105G","o":17000,"p":19000,"d":"2026-11-21","why":"Thay đổi KM","m":""},"1053047000343":{"n":"MÌ KOKOMI ĐẠI TÔM CHUA CAY GÓI 90GR","o":0,"p":4900,"d":"2026-11-21","why":"","m":""},"1053058000299":{"n":"NƯỚC MẮM CHINSU CÁ CƠM BIỂN ĐÔNG CHAI TT 720ML","o":67500,"p":69500,"d":"2026-11-18","why":"Thay đổi giá","m":"MUA CHAI THỨ 2 GIẢM 50%"},"8936017361914":{"n":"NƯỚC CHẤM NAM NGƯ ĐỆ NHỊ 900ML","o":26000,"p":27500,"d":"2026-11-18","why":"Thay đổi giá","m":""},"1052852000054":{"n":"XÚC XÍCH TIỆT TRÙNG PONNIE VỊ HEO GÓI 175GR/198G","o":22000,"p":23000,"d":"2026-11-17","why":"Thay đổi vị trí","m":""},"1052852000146":{"n":"XÚC XÍCH TIỆT TRÙNG PONNIE VỊ HEO GÓI 280G","o":33000,"p":35000,"d":"2026-11-17","why":"Thay đổi vị trí","m":""},"1053058000137":{"n":"NƯỚC MẮM ĐẬM ĐẶC CHIN SU HƯƠNG CÁ HỒI CHAI 500ML","o":55000,"p":58000,"d":"2026-11-16","why":"","m":""},"1053103000226":{"n":"HẠT NÊM CHINSU NGỌT TÔM THƠM THỊT GÓI 900G","o":59000,"p":71000,"d":"2026-11-16","why":"Thay đổi KM","m":""},"1053109000188":{"n":"TƯƠNG ỚT CHINSU SRIRACHA CHAI 250GR","o":22500,"p":21000,"d":"2026-11-16","why":"","m":"CHỈ 36.000Đ COMBO TƯƠNG ỚT (CHINSU SIRACHA + CHINSU) 250G"},"8936017363338":{"n":"NƯỚC TƯƠNG TAM THÁI TỬ NHẤT CA 500ML*24","o":22000,"p":20000,"d":"2026-11-16","why":"","m":"KHÁCH HÀNG MUA TỐI ĐA 5 CHAI/HĐ"},"8936017363505":{"n":"TƯƠNG ỚT CHINSU CHAI 250G","o":20500,"p":19500,"d":"2026-11-16","why":"","m":"CHỈ 36.000Đ COMBO TƯƠNG ỚT (CHINSU SIRACHA + CHINSU) 250G"},"1053055000330":{"n":"THỊT VIÊN HEO CAO BỒI ĂN LIỀN VỊ XỐT CÀ HỘP 200G","o":28000,"p":33000,"d":"2026-11-15","why":"Thay đổi giá","m":""},"1053058000030":{"n":"NƯỚC MẮM NAM NGƯ PHÚ QUỐC ĐẬM ĐẶC 500ML","o":71000,"p":73000,"d":"2026-11-15","why":"Thay đổi giá","m":""},"1053058000416":{"n":"NƯỚC CHẤM NAM NGƯ SIÊU TIẾT KIỆM PET 800ML","o":15000,"p":15000,"d":"2026-11-15","why":"Thay đổi giá","m":"CHỈ 24.000Đ 2 CHAI"},"1053109000068":{"n":"TƯƠNG ỚT CHINSU CHAI 500G","o":34500,"p":33000,"d":"2026-11-15","why":"Thay đổi giá","m":""},"1053158000044":{"n":"BỘT NGŨ CỐC BFAST KACHI GÓI 500G 20 GÓI * 25G","o":67000,"p":70500,"d":"2026-11-15","why":"Thay đổi giá","m":""},"1053919000066":{"n":"SỮA LÚA MẠCH B'FAST CANXI NGŨ CỐC HỘP 180ML LỐC 4","o":27000,"p":29000,"d":"2026-11-15","why":"Thay đổi giá","m":"MUA LỐC THỨ 2 GIÁ 20.000Đ/LỐC; TH48 TẶNG 1 LỐC"},"8934683008317":{"n":"NGŨ CỐC VINACAFE BỊCH 25G*20GÓI","o":59000,"p":70500,"d":"2026-11-15","why":"Thay đổi giá","m":""},"8936017361075":{"n":"NƯỚC MẮM NAM NGƯ CHAI 500ML","o":40500,"p":38500,"d":"2026-11-15","why":"Thay đổi giá","m":""},"8936017367046":{"n":"TƯƠNG CÀ CHINSU CHAI 250G","o":19500,"p":20500,"d":"2026-11-15","why":"Thay đổi giá","m":""},"1013059000937":{"n":"NƯỚC GIẶT XẢ CHANTE 8 IN 1 HƯƠNG HOA HỒNG ALEXANDRINE PHÁP TÚI 3.05KG","o":119000,"p":125000,"d":"2026-11-14","why":"Thay đổi giá","m":""},"1053102000228":{"n":"XỐT GIA VỊ HOÀN CHỈNH CHINSU GÀ CHIÊN NƯỚC MẮM GÓI 70G","o":8600,"p":8800,"d":"2026-11-14","why":"Thay đổi giá","m":"MUA 4 BẤT KỲ TẶNG 1 (SẢN PHẨM TẶNG CÓ GIÁ NHỎ NHẤT)"},"1053102000229":{"n":"XỐT GIA VỊ HOÀN CHỈNH CHINSU THỊT KHO TRỨNG GÓI 70G","o":8600,"p":8800,"d":"2026-11-14","why":"Thay đổi giá","m":"MUA 4 BẤT KỲ TẶNG 1 (SẢN PHẨM TẶNG CÓ GIÁ NHỎ NHẤT)"},"1053102000956":{"n":"XỐT NÊM SẴN THỊT NƯỚNG CHINSU GÓI 80G","o":10500,"p":12000,"d":"2026-11-14","why":"Thay đổi giá","m":"MUA 4 BẤT KỲ TẶNG 1 (SẢN PHẨM TẶNG CÓ GIÁ NHỎ NHẤT)"},"1053102000978":{"n":"Sa Tế tôm ớt sả Chinsu Hũ 90gr/85gr","o":11500,"p":12100,"d":"2026-11-14","why":"Thay đổi giá","m":""},"1053102001028":{"n":"XỐT NHÀ HÀNG CHIN-SU NƯỚNG MUỐI ỚT GÓI 80G","o":10500,"p":12000,"d":"2026-11-14","why":"Thay đổi giá","m":"MUA 4 BẤT KỲ TẶNG 1 (SẢN PHẨM TẶNG CÓ GIÁ NHỎ NHẤT)"},"1053102001087":{"n":"XỐT GVHC LẨU THÁI CHIN-SU MỚI GÓI 80GR","o":12600,"p":12000,"d":"2026-11-14","why":"Thay đổi giá","m":"MUA 4 BẤT KỲ TẶNG 1 (SẢN PHẨM TẶNG CÓ GIÁ NHỎ NHẤT)"},"1053106000189":{"n":"MUỐI ỚT XANH CHINSU CHAI PET 200G","o":26500,"p":28000,"d":"2026-11-14","why":"Thay đổi giá","m":""},"1063083000315":{"n":"HỒNG TRÀ BUPNON TEA365 HƯƠNG ĐÀO CHAI 500ML/450ML","o":8000,"p":11700,"d":"2026-11-14","why":"Thay đổi giá","m":"CHỈ 25.000Đ 3 CHAI"},"1053102001049":{"n":"KHO QUẸT NAM NGƯ HỦ 200G","o":38000,"p":36000,"d":"2026-11-13","why":"","m":""},"1063084000271":{"n":"NƯỚC TĂNG LỰC WAKEUP 247 AMAZON GUARANA LON 250ML","o":0,"p":13000,"d":"2026-11-13","why":"","m":""},"9892850000165":{"n":"NƯỚC TĂNG LỰC CÀ PHÊ 247 330ML","o":0,"p":11500,"d":"2026-11-13","why":"","m":""},"9902852000020":{"n":"XÚC XÍCH TIỆT TRÙNG PONNIE VỊ BÒ GÓI 175GR/198G (AL)","o":19000,"p":23000,"d":"2026-11-13","why":"Thay đổi giá","m":""}}};
 let PROMO = LS.get('tem_promo', null) || PROMO0;
 function promoInfo() {
-  const n = Object.keys(PROMO.items).length;
-  $('pinfo').textContent = 'Đang dùng: ' + PROMO.file + ' · ' + n + ' sản phẩm' + (PROMO.at ? ' · nạp ngày ' + dmy(PROMO.at) : '') + (PROMO === PROMO0 ? ' (dữ liệu gốc)' : '') + '.';
+  const n = Object.keys(PROMO.items).length, files = PROMO.files || [PROMO.file], per = periodOf(PROMO);
+  $('pinfo').textContent = 'Đang dùng: ' + files.join(' + ') + ' · ' + n + ' sản phẩm' + (per ? ' · đợt tháng ' + perText(per) : '') + (PROMO.at ? ' · nạp lần cuối ngày ' + dmy(PROMO.at) : '') + (PROMO === PROMO0 ? ' (dữ liệu gốc)' : '') + '.';
   mergeCat();
 }
 function mergeCat() {
@@ -2851,6 +2889,29 @@ function parsePromo(buf, name) {
   const t = new Date();
   return { file: name, at: t.getFullYear() + '-' + pad(t.getMonth() + 1) + '-' + pad(t.getDate()), items };
 }
+// đợt khuyến mãi = tháng xuất hiện nhiều nhất trong cột "Ngày thay đổi giá" (không có ngày thì lấy tháng nạp)
+function periodOf(P) {
+  if (!P) return '';
+  if (P.period) return P.period;
+  const cnt = {}; let best = '', bn = 0;
+  for (const c in P.items) { const m = (P.items[c].d || '').slice(0, 7); if (!m) continue; cnt[m] = (cnt[m] || 0) + 1; if (cnt[m] > bn) { bn = cnt[m]; best = m; } }
+  return best || (P.at || '').slice(0, 7);
+}
+function perText(per) { const m = /^(\d{4})-(\d{2})$/.exec(per || ''); return m ? m[2] + '/' + m[1] : per; }
+// nạp file mới: cùng đợt (cùng tháng) thì cộng dồn vào dữ liệu đang có, khác tháng thì thay bằng dữ liệu mới
+function mergePromo(old, P) {
+  const per = periodOf(P); P.period = per;
+  if (!old || periodOf(old) !== per) { P.files = [P.file]; return { P, merged: false, added: Object.keys(P.items).length, updated: 0 }; }
+  const items = Object.assign({}, old.items); let added = 0, updated = 0;
+  for (const c in P.items) {
+    const a = items[c], b = P.items[c];
+    if (!a) { items[c] = b; added++; continue; }
+    // trùng mã: lấy dòng có ngày thay đổi mới hơn; cùng ngày thì lấy theo file mới nạp
+    if ((b.d || '') >= (a.d || '')) { items[c] = b; updated++; }
+  }
+  const files = (old.files || [old.file]).filter(f => f !== P.file).concat(P.file);
+  return { P: { file: P.file, files, at: P.at, period: per, items }, merged: true, added, updated };
+}
 function endOfMonth(iso) { const m = /^(\d{4})-(\d{2})/.exec(iso || ''); if (!m) return ''; const d = new Date(+m[1], +m[2], 0); return m[1] + '-' + m[2] + '-' + pad(d.getDate()); }
 // chọn sản phẩm: điền sẵn theo dữ liệu khuyến mãi, không có thì để trống cho tự điền
 function applyProduct(code, name) {
@@ -2858,10 +2919,10 @@ function applyProduct(code, name) {
   $('name').value = (name || (it && it.n) || '').toUpperCase(); $('code').value = code;
   const m = /(?:^|\s)(GÓI|CHAI|HỘP|LON|LY|TÔ|BỊCH|TÚI|LỐC|HŨ)(?=\s|\d|$)/i.exec($('name').value);
   if (m) $('unit').value = m[1][0].toUpperCase() + m[1].slice(1).toLowerCase();
-  ['price', 'oprice', 'km', 'cprice', 'cqty', 'loc', 'origin', 'plu'].forEach(k => $(k).value = '');
+  ['price', 'oprice', 'km', 'cprice', 'cqty', 'kprice', 'loc', 'origin', 'plu'].forEach(k => $(k).value = ''); $('kunit').value = 'Kg'; KAUTO = true;
   $('d1').value = ''; $('d2').value = '';
   if (it) {
-    if (it.p) $('price').value = it.p;
+    if (it.p) { $('price').value = it.p; autoK(true); }
     if (it.d) { $('d1').value = it.d; $('d2').value = endOfMonth(it.d); }
     if (it.m) { setType('km', true); $('kmstyle').value = 'msg'; $('kmsize').value = '50'; $('km').value = it.m; if (it.o && it.p && it.p < it.o) $('oprice').value = it.o; }
     else if (it.o && it.p && it.p < it.o) { setType('km', true); $('kmstyle').value = 'giam'; $('kmsize').value = '40'; $('oprice').value = it.o; }
@@ -2935,7 +2996,14 @@ $('q').oninput = () => {
   $('pfile').onchange = async e => {
     const file = e.target.files[0]; e.target.value = ''; if (!file) return;
     show('pmsg2', 'info', 'Đang đọc ' + file.name + '…');
-    try { const P = parsePromo(new Uint8Array(await file.arrayBuffer()), file.name); PROMO = P; LS.set('tem_promo', P); promoInfo(); show('pmsg2', 'ok', 'Đã nạp ' + Object.keys(P.items).length + ' sản phẩm từ ' + file.name + '.'); }
+    try {
+      const P0 = parsePromo(new Uint8Array(await file.arrayBuffer()), file.name), n0 = Object.keys(P0.items).length;
+      const r = mergePromo(PROMO, P0), total = Object.keys(r.P.items).length;
+      PROMO = r.P; LS.set('tem_promo', r.P); promoInfo();
+      show('pmsg2', 'ok', r.merged
+        ? 'Đã nạp thêm ' + file.name + ' (' + n0 + ' sản phẩm) vào đợt tháng ' + perText(r.P.period) + ': ' + r.added + ' sản phẩm mới, ' + r.updated + ' sản phẩm cập nhật giá. Dữ liệu cũ trong tháng vẫn giữ nguyên, tổng ' + total + ' sản phẩm.'
+        : 'Đã nạp ' + total + ' sản phẩm từ ' + file.name + ' (đợt tháng ' + perText(r.P.period) + ').');
+    }
     catch (err) { show('pmsg2', 'bad', 'Không đọc được file: ' + (err.message || err)); }
   };
   $('preset').onclick = () => { PROMO = PROMO0; try { localStorage.removeItem('tem_promo'); } catch (e) {} promoInfo(); show('pmsg2', 'ok', 'Đã dùng lại dữ liệu gốc.'); };
@@ -2944,7 +3012,11 @@ $('q').oninput = () => {
   $('printer').addEventListener('change', () => { $('ipwrap').style.display = $('printer').value === 'custom' ? '' : 'none'; pstat(null, 'Chưa kiểm tra máy in'); $('pdot').className = 'dot'; });
   $('ping').onclick = doPing; $('testtxt').onclick = doTest; $('print').onclick = doPrint;
   $('save').onclick = () => { addHist(form(), false); show('msg', 'ok', 'Đã lưu vào danh sách.'); };
-  $('clear').onclick = () => { ['name', 'price', 'cprice', 'cqty', 'km', 'code', 'loc'].forEach(k => $(k).value = ''); $('copies').value = 1; draw(); };
+  $('kcalc').onclick = () => autoK(false);
+  $('kprice').addEventListener('input', () => { KAUTO = false; });
+  $('kunit').addEventListener('input', () => { KAUTO = false; });
+  ['price', 'name'].forEach(k => $(k).addEventListener('input', () => { if (KAUTO) autoK(true); }));
+  $('clear').onclick = () => { ['name', 'price', 'cprice', 'cqty', 'kprice', 'km', 'code', 'loc'].forEach(k => $(k).value = ''); $('kunit').value = 'Kg'; $('copies').value = 1; draw(); };
   const today = new Date(); if (!$('d1').value) $('d1').value = today.getFullYear() + '-' + pad(today.getMonth() + 1) + '-01';
   showHist(); draw();
   if (NATIVE || location.protocol.startsWith('http')) doPing();
