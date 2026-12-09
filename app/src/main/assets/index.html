@@ -54,7 +54,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--g);outline-offse
 .msg.bad{display:block;background:var(--badl);color:var(--bad)}
 .msg.info{display:block;background:var(--bluel);color:var(--blue)}
 .hint{color:var(--mut);font-size:12.5px;margin:0}
-.tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.tabs{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
 .tab{border:1.5px solid var(--line);background:#fff;border-radius:12px;padding:10px 4px;text-align:center;font-weight:600;font-size:13.5px;line-height:1.3}
 .tab small{display:block;font-weight:400;color:var(--mut);font-size:11.5px;margin-top:2px}
 .tab.on{border-color:var(--g);background:var(--gl);color:var(--g2)}
@@ -141,6 +141,21 @@ label.ck input{width:22px;height:22px;min-height:0;accent-color:var(--g)}
 .step{display:flex;align-items:center;gap:8px;border:1px solid #d3d9df;border-radius:12px;padding:4px 6px 4px 12px}
 .step input{border:0;min-height:40px;padding:0;font-size:17px;font-weight:600}
 .step button{width:38px;height:38px;border-radius:9px;border:0;background:var(--gl);color:var(--g);font-size:22px;font-weight:600;line-height:1}
+.cbbox{border:1.5px dashed var(--gl2);background:#fbfefc;border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:10px}
+.cbbox h4{margin:0;font-size:14.5px;color:var(--g3)}
+.cbi{background:#fff;border:1px solid var(--line);border-radius:10px;padding:8px;display:flex;flex-direction:column;gap:6px}
+.cbi input.cbn{min-height:38px;font-size:13.5px;text-transform:uppercase;padding:6px 8px}
+.cbr{display:flex;align-items:center;gap:6px}
+.cbr button{width:34px;height:34px;border-radius:8px;border:0;background:var(--gl);color:var(--g);font-size:19px;font-weight:700;flex:none}
+.cbr b{min-width:22px;text-align:center}
+.cbr input{min-height:36px;padding:4px 8px;font-size:14px;flex:1;min-width:0}
+.cbr .x{background:var(--badl);color:var(--bad)}
+.cbsug{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#fff}
+.cbsug:empty{display:none}
+.cbsug button{border:0;border-bottom:1px solid #f0f2f4;background:#fff;text-align:left;padding:9px 10px;font-size:13px}
+.cbsug button b{color:var(--g);float:right;margin-left:8px}
+.cbsum{font-size:13.5px;color:var(--g3);font-weight:600}
+.selbar .btn{padding:8px 10px}
 .rowb{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 /* xem trước */
 .pv{background:#e8ecea;border-radius:14px;padding:18px 12px;display:flex;justify-content:center;overflow:auto}
@@ -159,7 +174,7 @@ details summary::-webkit-details-marker{display:none}
 .scanov video{width:100%;max-height:70vh;object-fit:cover}
 .scanov p{color:#fff;margin:0;font-size:15px}
 /* phần chỉ hiện theo loại tem */
-body[data-t="thuong"] .only:not(.t-thuong),body[data-t="km"] .only:not(.t-km),body[data-t="nep"] .only:not(.t-nep){display:none!important}
+body[data-t="thuong"] .only:not(.t-thuong),body[data-t="km"] .only:not(.t-km),body[data-t="nep"] .only:not(.t-nep),body[data-t="combo"] .only:not(.t-combo){display:none!important}
 body[data-ks="giam"] .km-msg,body[data-ks="tang"] .km-giam,body:not([data-ks="msg"]) .km-xx{display:none!important}
 </style>
 </head>
@@ -192,6 +207,7 @@ body[data-ks="giam"] .km-msg,body[data-ks="tang"] .km-giam,body:not([data-ks="ms
         <button class="tab on" data-t="thuong">Tem thường<small>75 x 40 mm</small></button>
         <button class="tab" data-t="km">Tem khuyến mãi<small>75 x 50 / 75 x 40</small></button>
         <button class="tab" data-t="nep">Tem nẹp dài<small>190 x 75 mm</small></button>
+        <button class="tab" data-t="combo">Tem combo / quà<small>75 x 50 mm</small></button>
       </div>
     </section>
 
@@ -223,7 +239,7 @@ body[data-ks="giam"] .km-msg,body[data-ks="tang"] .km-giam,body:not([data-ks="ms
   <div class="plist" id="plist"></div>
   <button class="btn out more" id="pmore" style="display:none">Xem thêm</button>
   <button class="btn gray more" id="unhide" style="display:none"></button>
-  <div class="selbar" id="selbar"><span id="selcount"></span><button class="btn" id="selclear">Bỏ chọn</button><button class="btn w" id="selprint"><i class="ic" data-i="printer"></i>In tem</button></div>
+  <div class="selbar" id="selbar"><span id="selcount"></span><button class="btn" id="selclear">Bỏ chọn</button><button class="btn" id="selcombo" style="display:none">Tạo combo</button><button class="btn w" id="selprint"><i class="ic" data-i="printer"></i>In tem</button></div>
 </section>
 
 <!-- ========== DANH MỤC ========== -->
@@ -266,10 +282,18 @@ body[data-ks="giam"] .km-msg,body[data-ks="tang"] .km-giam,body:not([data-ks="ms
 
     <section class="card">
       <h2><i class="ic" data-i="list"></i>Thông tin tem</h2>
+      <div class="cbbox only t-combo">
+        <h4>Sản phẩm trong combo</h4>
+        <div id="cblist"></div>
+        <input id="cbq" autocomplete="off" placeholder="+ Thêm sản phẩm: gõ tên hoặc mã…">
+        <div class="cbsug" id="cbsug"></div>
+        <button class="btn gray" id="cbadd" type="button">+ Thêm dòng tự nhập</button>
+        <div class="cbsum" id="cbsum"></div>
+      </div>
       <div class="ft">
-        <div class="fr"><span>Loại tem</span><select id="ttype"><option value="thuong">Tem thường (75 x 40 mm)</option><option value="km">Tem khuyến mãi</option><option value="nep">Tem nẹp dài (190 x 75 mm)</option></select></div>
-        <div class="fr"><span>Tên sản phẩm</span><textarea id="name" placeholder="MÌ KOKOMI ĐẠI TÔM CHUA CAY GÓI 90GR"></textarea></div>
-        <div class="fr"><span>Giá bán (đồng)</span><input id="price" inputmode="numeric" placeholder="4900"></div>
+        <div class="fr"><span>Loại tem</span><select id="ttype"><option value="thuong">Tem thường (75 x 40 mm)</option><option value="km">Tem khuyến mãi</option><option value="nep">Tem nẹp dài (190 x 75 mm)</option><option value="combo">Tem combo / hộp quà (75 x 50 mm)</option></select></div>
+        <div class="fr"><span id="lname">Tên sản phẩm</span><textarea id="name" placeholder="MÌ KOKOMI ĐẠI TÔM CHUA CAY GÓI 90GR"></textarea></div>
+        <div class="fr"><span id="lprice">Giá bán (đồng)</span><input id="price" inputmode="numeric" placeholder="4900"></div>
         <div class="fr"><span>Đơn vị</span><input id="unit" value="Gói"></div>
         <div class="fr only t-thuong t-nep"><span>Giá 1 thùng (đồng, để trống nếu không có)</span><input id="cprice" inputmode="numeric" placeholder="140000"></div>
         <div class="fr only t-thuong"><span>Số đơn vị / thùng (để tính tiết kiệm)</span><input id="cqty" inputmode="numeric" placeholder="30"></div>
@@ -285,14 +309,15 @@ body[data-ks="giam"] .km-msg,body[data-ks="tang"] .km-giam,body:not([data-ks="ms
         <div class="fr only t-km km-msg"><span>Nội dung khuyến mãi</span><textarea id="km" placeholder="CHỈ 60.000Đ 2 CHAI"></textarea></div>
         <div class="fr only t-km km-xx"><span>Xuất xứ</span><input id="origin" placeholder="để trống nếu không có"></div>
         <div class="fr only t-km km-xx"><span>PLU</span><input id="plu" placeholder="để trống nếu không có"></div>
-        <div class="fr only t-km"><span>Áp dụng từ ngày</span><input type="date" id="d1"></div>
-        <div class="fr only t-km"><span>Đến ngày</span><input type="date" id="d2"></div>
-        <div class="fr only t-thuong t-km"><span>Mã SP / nội dung mã QR</span><input id="code" inputmode="numeric" placeholder="1053047000343"></div>
-        <div class="fr only t-thuong t-km"><span>Dòng vị trí (kệ, mâm…)</span><input id="loc" placeholder="K59 M1 VT3 TB4"></div>
+        <div class="fr only t-combo"><span>Chữ trên đầu tem</span><input id="cbtitle" value="HỘP QUÀ TẾT"></div>
+        <div class="fr only t-km t-combo"><span>Áp dụng từ ngày</span><input type="date" id="d1"></div>
+        <div class="fr only t-km t-combo"><span>Đến ngày</span><input type="date" id="d2"></div>
+        <div class="fr only t-thuong t-km t-combo"><span>Mã SP / nội dung mã QR</span><input id="code" inputmode="numeric" placeholder="1053047000343"></div>
+        <div class="fr only t-thuong t-km t-combo"><span>Dòng vị trí (kệ, mâm…)</span><input id="loc" placeholder="K59 M1 VT3 TB4"></div>
       </div>
       <button class="btn soft only t-thuong t-nep" id="kcalc" type="button">Tự tính giá quy đổi theo tên SP</button>
       <div class="ckrow">
-        <label class="ck only t-thuong t-km"><input type="checkbox" id="qr" checked> In mã QR</label>
+        <label class="ck only t-thuong t-km t-combo"><input type="checkbox" id="qr" checked> In mã QR</label>
         <label class="ck only t-km km-xx"><input type="checkbox" id="xx" checked> In dòng Xuất xứ / PLU</label>
         <label class="ck only t-km"><input type="checkbox" id="stamp" checked> Ghi ngày giờ in</label>
         <label class="ck"><input type="checkbox" id="star" checked> Dấu ★ góc phải</label>
@@ -2681,7 +2706,7 @@ const num = v => { const x = parseFloat(String(v || '').replace(/[^\d]/g, '')); 
 const pad = x => (x < 10 ? '0' : '') + x;
 const dmy = iso => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || ''); return m ? m[3] + '/' + m[2] + '/' + m[1] : ''; };
 let TYPE = 'thuong';
-const FIELDS = ['name', 'price', 'unit', 'cprice', 'cqty', 'kprice', 'kunit', 'km', 'd1', 'd2', 'code', 'loc', 'copies', 'kmstyle', 'kmsize', 'oprice', 'origin', 'plu'];
+const FIELDS = ['cbtitle', 'name', 'price', 'unit', 'cprice', 'cqty', 'kprice', 'kunit', 'km', 'd1', 'd2', 'code', 'loc', 'copies', 'kmstyle', 'kmsize', 'oprice', 'origin', 'plu'];
 const CHECKS = ['qr', 'stamp', 'star', 'xx'];
 const SETS = ['pw', 'th', 'bold', 'feed', 'gap', 'cut', 'flip', 'printer', 'ip'];
 
@@ -2689,6 +2714,7 @@ function form() {
   const f = { type: TYPE };
   FIELDS.forEach(k => f[k] = $(k).value);
   CHECKS.forEach(k => f[k] = $(k).checked);
+  f.cbitems = CBI.map(o => Object.assign({}, o));
   return f;
 }
 function setForm(f) {
@@ -2696,6 +2722,8 @@ function setForm(f) {
   if (f.kprice === undefined) { f = Object.assign({ kprice: '', kunit: 'Kg' }, f); } KAUTO = false;
   FIELDS.forEach(k => { if (f[k] !== undefined) $(k).value = f[k]; });
   CHECKS.forEach(k => { if (f[k] !== undefined) $(k).checked = f[k]; });
+  if (Array.isArray(f.cbitems)) CBI = f.cbitems.map(o => Object.assign({}, o));
+  renderCombo();
   draw();
 }
 function sets() { const s = {}; SETS.forEach(k => { const el = $(k); s[k] = el.type === 'checkbox' ? el.checked : el.value; }); return s; }
@@ -2789,10 +2817,10 @@ function drawThuong(f, W) {
   if (f.star) star(x, W, H);
   return c;
 }
-function badge(x, bx, by, bw, bh, size) {
+function badge(x, bx, by, bw, bh, size, text) {
   x.beginPath(); const r = bh * 0.28;
   x.moveTo(bx + r, by); x.arcTo(bx + bw, by, bx + bw, by + bh, r); x.arcTo(bx + bw, by + bh, bx, by + bh, r); x.arcTo(bx, by + bh, bx, by, r); x.arcTo(bx, by, bx + bw, by, r); x.closePath(); x.fill();
-  font(x, size, 700); x.fillStyle = '#fff'; x.strokeStyle = '#fff'; x.lineWidth = 2.5; x.lineJoin = 'round'; const t = 'KHUYẾN MẠI', tx = bx + (bw - x.measureText(t).width) / 2, ty = by + bh / 2 + size * 0.36; x.strokeText(t, tx, ty); x.fillText(t, tx, ty); x.fillStyle = '#000'; x.strokeStyle = '#000';
+  font(x, size, 700); x.fillStyle = '#fff'; x.strokeStyle = '#fff'; x.lineWidth = 2.5; x.lineJoin = 'round'; const t = text || 'KHUYẾN MẠI', tx = bx + (bw - x.measureText(t).width) / 2, ty = by + bh / 2 + size * 0.36; x.strokeText(t, tx, ty); x.fillText(t, tx, ty); x.fillStyle = '#000'; x.strokeStyle = '#000';
 }
 function shortD(iso) { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || ''); return m ? m[3] + '/' + m[2] : ''; }
 function footer(f, full) { const ap = (f.d1 || f.d2) ? 'Áp dụng: ' + (full ? dmy(f.d1) : shortD(f.d1)) + (f.d2 ? ' - ' + (full ? dmy(f.d2) : shortD(f.d2)) : '') : ''; return [f.loc.trim(), ap].filter(Boolean).join(' '); }
@@ -2905,7 +2933,68 @@ function drawNep(f, W) {
   if (f.star) star(x, L, H);
   return c;
 }
-function render(f, W) { return f.type === 'km' ? drawKM(f, W) : f.type === 'nep' ? drawNep(f, W) : drawThuong(f, W); }
+// ---------- tem combo / hộp quà ----------
+let CBI = []; // [{c: mã, n: tên, q: số lượng, p: giá lẻ}]
+function cbTotal(items) { return (items || CBI).reduce((a, o) => a + (num(o.q) || 1) * num(o.p), 0); }
+function cutFit(x, text, size, maxW, minSize, w) {
+  let s = fit(x, text, size, maxW, w); if (s < minSize) { s = minSize; font(x, s, w); }
+  let t = text; while (t.length > 4 && x.measureText(t).width > maxW) t = t.slice(0, -2).trim() + '…';
+  return { s, t };
+}
+function drawCombo(f, W) {
+  const H = 50 * DPM, [c, x] = cv(W, H), price = num(f.price), unit = f.unit.trim() || 'Hộp', items = (f.cbitems || []).filter(o => o.n || num(o.p));
+  const title = (f.cbtitle || '').trim().toUpperCase();
+  let top = 12;
+  if (title) { font(x, 32, 700); const bw = Math.min(W - 40, x.measureText(title).width + 56); badge(x, (W - bw) / 2, 10, bw, 48, fit(x, title, 32, bw - 30, 700), title); top = 58; }
+  const total = cbTotal(items), base = top + 104;
+  if (price && total > price) {
+    priceRight(x, W, base, price, unit, 112, 42, total, 38);
+    font(x, 20, 400, FONT, 'italic'); x.fillText('(Tiết kiệm: ' + money(total - price) + 'đ)', 24, base + 24);
+  } else if (price) priceSplit(x, W, base, price, unit, 112, 44);
+  // danh sách sản phẩm trong hộp, giá lẻ bên phải
+  const ft = footer(f, true), bottom = H - (ft ? 32 : 12), qrOn = f.qr && f.code.trim(), qs = 76, nx = qrOn ? qs + 32 : 24, nw = W - nx - 22;
+  if (qrOn) qrDraw(x, f.code.trim(), 20, bottom - qs, qs);
+  const lines = [];
+  if (f.name.trim()) lines.push({ t: f.name.trim().toUpperCase(), b: 1 });
+  items.forEach(o => lines.push({ t: (num(o.q) || 1) + ' x ' + String(o.n || '').toUpperCase(), p: num(o.p) ? money(num(o.p)) + 'đ' : '' }));
+  let y0 = base + (price && total > price ? 52 : 34);
+  const n = Math.max(1, lines.length), lh = Math.max(17, Math.min(30, (bottom - y0) / n));
+  // mọi dòng cùng một cỡ chữ: lấy cỡ lớn nhất mà các dòng đều vừa, không nhỏ hơn 16; dòng nào vẫn dài thì cắt bớt "…"
+  let fs = Math.max(14, Math.min(23, lh - 5));
+  const fitsAt = z => lines.every(l => { font(x, z, 700); const pw = l.p ? x.measureText(l.p).width + 10 : 0; font(x, z, l.b ? 700 : 400); return x.measureText(l.t).width <= nw - pw; });
+  while (fs > 16 && !fitsAt(fs)) fs--;
+  lines.forEach((l, i) => {
+    const y = y0 + lh * (i + 1) - (lh - fs) / 2;
+    let pw = 0; if (l.p) { font(x, fs, 700); pw = x.measureText(l.p).width + 10; x.fillText(l.p, W - 22 - pw + 10, y); }
+    const r = cutFit(x, l.t, fs, nw - pw, fs, l.b ? 700 : 400); x.fillText(r.t, nx, y);
+  });
+  if (ft) { font(x, 16, 700); fit(x, ft, 16, W - 60, 700); center(x, ft, W, H - 10); }
+  if (f.star) star(x, W, H);
+  return c;
+}
+function renderCombo() {
+  const box = $('cblist'); if (!box) return;
+  box.innerHTML = CBI.length ? CBI.map((o, i) => '<div class="cbi" data-ix="' + i + '"><input class="cbn" data-k="n" value="' + esc(o.n || '') + '" placeholder="Tên sản phẩm"><div class="cbr"><button type="button" data-a="m">−</button><b>' + (num(o.q) || 1) + '</b><button type="button" data-a="p">+</button><input data-k="p" inputmode="numeric" value="' + esc(o.p || '') + '" placeholder="Giá lẻ (đồng)"><button type="button" class="x" data-a="x">×</button></div></div>').join('') : '<p class="hint">Chưa có sản phẩm. Anh gõ tên ở ô bên dưới để thêm, hoặc chọn nhiều sản phẩm ở danh sách rồi bấm “Tạo combo”.</p>';
+  cbSum();
+}
+function cbSum() {
+  const t = cbTotal(), p = num($('price').value);
+  $('cbsum').textContent = CBI.length ? 'Tổng giá lẻ: ' + money(t) + 'đ' + (p && t > p ? ' · Khách tiết kiệm: ' + money(t - p) + 'đ' : p && t && p >= t ? ' · Giá combo đang không rẻ hơn mua lẻ' : '') : '';
+}
+function cbAdd(code, name) {
+  const it = PROMO.items[code];
+  CBI.push({ c: code || '', n: name || '', q: 1, p: it && it.p ? String(it.p) : '' });
+  renderCombo(); draw();
+}
+function makeCombo(codes) {
+  CBI = [];
+  codes.forEach(c => { const p = CAT.find(x => x[0] === c); if (p) { const it = PROMO.items[c]; CBI.push({ c, n: p[1], q: 1, p: it && it.p ? String(it.p) : '' }); } });
+  ['name', 'price', 'oprice', 'code', 'loc', 'km'].forEach(k => $(k).value = ''); $('unit').value = 'Hộp';
+  if (!$('cbtitle').value.trim()) $('cbtitle').value = 'HỘP QUÀ TẾT';
+  setType('combo', true); renderCombo(); draw();
+  show('msg', 'info', 'Đã tạo combo ' + CBI.length + ' sản phẩm, tổng giá lẻ ' + money(cbTotal()) + 'đ. Anh nhập giá combo, mã QR và ngày áp dụng rồi in.');
+}
+function render(f, W) { return f.type === 'combo' ? drawCombo(f, W) : f.type === 'km' ? drawKM(f, W) : f.type === 'nep' ? drawNep(f, W) : drawThuong(f, W); }
 // tem nẹp vẽ nằm ngang, xoay dọc để in theo cuộn giấy
 function forPrint(c, f, s) {
   if (f.type !== 'nep') return c;
@@ -2986,7 +3075,8 @@ async function doTest() {
 async function doPrint() {
   const f = form(), s = sets(), ip = printerIP();
   if (!num(f.price)) { show('msg', 'bad', 'Nhập giá bán trước khi in.'); return; }
-  if (!f.name.trim()) { show('msg', 'bad', 'Nhập tên sản phẩm trước khi in.'); return; }
+  if (f.type === 'combo' && !CBI.length) { show('msg', 'bad', 'Thêm sản phẩm vào combo trước khi in.'); return; }
+  if (!f.name.trim() && f.type !== 'combo') { show('msg', 'bad', 'Nhập tên sản phẩm trước khi in.'); return; }
   if (!ip) { show('msg', 'bad', 'Chọn máy in hoặc nhập IP.'); return; }
   const copies = Math.max(1, Math.min(50, parseInt(f.copies) || 1));
   const img = forPrint(render(f, +s.pw), f, s), bytes = escpos(img, s, copies);
@@ -3005,7 +3095,7 @@ function draw() {
   out.width = c.width; out.height = c.height; out.getContext('2d').drawImage(c, 0, 0);
   out.style.width = f.type === 'nep' ? '100%' : Math.min(100, 75 / 1.1) + '%';
   document.body.dataset.ks = f.kmstyle;
-  $('pvhint').textContent = f.type === 'nep' ? 'Tem nẹp 190 × 75 mm, máy sẽ in dọc theo cuộn giấy.' : (f.type === 'km' ? 'Tem khuyến mãi 75 × ' + (f.kmsize === '40' ? 40 : 50) + ' mm.' : 'Tem thường 75 × 40 mm.') + ' Chữ đen trên nền trắng như khi in.';
+  $('pvhint').textContent = f.type === 'combo' ? 'Tem combo / hộp quà 75 × 50 mm. Chữ đen trên nền trắng như khi in.' : f.type === 'nep' ? 'Tem nẹp 190 × 75 mm, máy sẽ in dọc theo cuộn giấy.' : (f.type === 'km' ? 'Tem khuyến mãi 75 × ' + (f.kmsize === '40' ? 40 : 50) + ' mm.' : 'Tem thường 75 × 40 mm.') + ' Chữ đen trên nền trắng như khi in.';
   renderHead();
   LS.set('tem_form', f); LS.set('tem_sets', s);
 }
@@ -3015,6 +3105,9 @@ function setType(t, quiet) {
   TYPE = t; document.body.dataset.t = t;
   document.querySelectorAll('.tab').forEach(b => b.classList.toggle('on', b.dataset.t === t));
   $('ttype').value = t;
+  $('lname').textContent = t === 'combo' ? 'Tên combo (có thể để trống)' : 'Tên sản phẩm';
+  $('name').placeholder = t === 'combo' ? 'vd HỘP QUÀ CHIN-SU (để trống cũng được)' : 'MÌ KOKOMI ĐẠI TÔM CHUA CAY GÓI 90GR';
+  $('lprice').textContent = t === 'combo' ? 'Giá combo (đồng)' : 'Giá bán (đồng)';
   if (!quiet) draw();
 }
 
@@ -3024,7 +3117,7 @@ function addHist(f, printed) {
   const h = hist().filter(x => !(x.type === f.type && x.name === f.name && x.price === f.price && x.km === f.km));
   h.unshift(Object.assign({}, f, { at: Date.now(), printed: !!printed })); LS.set('tem_hist', h.slice(0, 100)); if (curView() === 'hist') showHist();
 }
-const TN = { thuong: 'Tem thường', km: 'Tem KM', nep: 'Tem nẹp' };
+const TN = { thuong: 'Tem thường', km: 'Tem KM', nep: 'Tem nẹp', combo: 'Tem combo' };
 let HF = 'all';
 function showHist() {
   const all = hist(), box = $('hist');
@@ -3100,6 +3193,7 @@ function endOfMonth(iso) { const m = /^(\d{4})-(\d{2})/.exec(iso || ''); if (!m)
 // chọn sản phẩm: điền sẵn theo dữ liệu khuyến mãi, không có thì để trống cho tự điền
 function applyProduct(code, name, quiet) {
   const it = PROMO.items[code];
+  if (TYPE === 'combo') setType('thuong', true);
   $('name').value = (name || (it && it.n) || '').toUpperCase(); $('code').value = code;
   const m = /(?:^|\s)(GÓI|CHAI|HỘP|LON|LY|TÔ|BỊCH|TÚI|LỐC|HŨ)(?=\s|\d|$)/i.exec($('name').value);
   if (m) $('unit').value = m[1][0].toUpperCase() + m[1].slice(1).toLowerCase();
@@ -3270,7 +3364,7 @@ function listClick(e) {
   if (LSEL.has(c)) LSEL.delete(c); else LSEL.add(c);
   el.classList.toggle('sel', LSEL.has(c)); selbar();
 }
-function selbar() { $('selbar').classList.toggle('on', LSEL.size > 0); $('selcount').textContent = 'Đã chọn ' + LSEL.size + ' sản phẩm'; }
+function selbar() { $('selcombo').style.display = LSEL.size >= 2 ? '' : 'none'; $('selbar').classList.toggle('on', LSEL.size > 0); $('selcount').textContent = 'Đã chọn ' + LSEL.size + ' sản phẩm'; }
 function useProduct(code, name) {
   applyProduct(code, name);
   if (PENDING_BC) { const m = bcMap(); m[PENDING_BC] = code; LS.set('tem_bcmap', m); show('msg', 'ok', 'Đã nhớ mã vạch ' + PENDING_BC + ' là ' + name + '. Lần sau quét là ra luôn.'); PENDING_BC = ''; }
@@ -3298,6 +3392,18 @@ async function printMany() {
   } catch (e) { show('smsg', 'bad', 'Không gửi được tới máy in.'); }
   $('selprint').disabled = false;
 }
+function renderHeadCombo() {
+  const t = cbTotal(), price = num($('price').value);
+  $('hth').innerHTML = icon('box');
+  $('hname').textContent = $('name').value.trim() || $('cbtitle').value.trim() || 'Combo / hộp quà';
+  $('hcode').textContent = CBI.length + ' sản phẩm · Mã: ' + ($('code').value.trim() || '—');
+  $('hcat').textContent = 'Combo';
+  $('hprice').textContent = price ? money(price) + 'đ' : 'Chưa có giá combo';
+  $('hold').innerHTML = t && t > price ? 'Giá lẻ: <s>' + money(t) + 'đ</s>' : '';
+  $('hkm').innerHTML = price && t > price ? '<span class="tag dn">Tiết kiệm ' + money(t - price) + 'đ (-' + Math.round((1 - price / t) * 100) + '%)</span>' : '';
+  $('hdate').textContent = 'Áp dụng: ' + ($('d1').value ? dmy($('d1').value) : '—');
+  $('hwhy').textContent = 'Tem combo';
+}
 function renderCats() {
   const hid = hidden(), cnt = { all: 0 };
   base().forEach(p => { if (hid.has(p[0])) return; cnt[p.k] = (cnt[p.k] || 0) + 1; cnt.all++; });
@@ -3306,6 +3412,7 @@ function renderCats() {
 }
 // phần đầu màn hình chi tiết: tên, mã, giá, giá cũ, khuyến mãi
 function renderHead() {
+  if (TYPE === 'combo') return renderHeadCombo();
   const name = $('name').value.trim(), code = $('code').value.trim(), it = PROMO.items[code], price = num($('price').value), k = catOf(name);
   $('hth').innerHTML = icon(CATN[k][2]);
   $('hname').textContent = name || 'Tem mới (chưa có tên)';
@@ -3371,6 +3478,21 @@ CAT.forEach(p => p.f = fold(p[1] + ' ' + p[0]));
   $('unhide').onclick = () => { setHidden([]); renderList(); };
   $('selclear').onclick = () => { LSEL.clear(); renderList(); };
   $('selprint').onclick = printMany;
+  $('selcombo').onclick = () => { const codes = [...LSEL]; LSEL.clear(); selbar(); makeCombo(codes); go('detail'); setTimeout(() => $('price').focus(), 300); };
+  $('cbadd').onclick = () => { cbAdd('', ''); const ins = $('cblist').querySelectorAll('input.cbn'); if (ins.length) ins[ins.length - 1].focus(); };
+  let cbT = 0;
+  $('cbq').addEventListener('input', () => { clearTimeout(cbT); cbT = setTimeout(() => {
+    const t = fold($('cbq').value).split(/\s+/).filter(Boolean);
+    $('cbsug').innerHTML = t.length ? base().filter(p => t.every(w => p.f.indexOf(w) >= 0)).slice(0, 8).map(p => { const it = PROMO.items[p[0]]; return '<button type="button" data-c="' + p[0] + '">' + esc(p[1]) + (it && it.p ? '<b>' + money(it.p) + 'đ</b>' : '') + '</button>'; }).join('') : '';
+  }, 150); });
+  $('cbsug').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const p = CAT.find(x => x[0] === b.dataset.c); cbAdd(p[0], p[1]); $('cbq').value = ''; $('cbsug').innerHTML = ''; });
+  $('cblist').addEventListener('click', e => {
+    const b = e.target.closest('button[data-a]'); if (!b) return; const i = +b.closest('.cbi').dataset.ix, o = CBI[i];
+    if (b.dataset.a === 'x') CBI.splice(i, 1); else o.q = Math.max(1, Math.min(20, (num(o.q) || 1) + (b.dataset.a === 'p' ? 1 : -1)));
+    renderCombo(); draw();
+  });
+  $('cblist').addEventListener('input', e => { const el = e.target.closest('input[data-k]'); if (!el) return; CBI[+el.closest('.cbi').dataset.ix][el.dataset.k] = el.value; cbSum(); drawSoon(); });
+  $('price').addEventListener('input', cbSum);
   $('newtag').onclick = () => { ['name', 'price', 'oprice', 'cprice', 'cqty', 'kprice', 'km', 'code', 'loc', 'origin', 'plu'].forEach(k => $(k).value = ''); $('kunit').value = 'Kg'; $('unit').value = 'Gói'; KAUTO = true; if (TYPE === 'km') setType('thuong', true); show('msg', 'info', 'Tem mới: anh nhập tên, giá và các thông tin bên dưới.'); go('detail'); setTimeout(() => $('name').focus(), 300); };
   $('editname').onclick = () => { $('name').focus(); $('name').scrollIntoView({ block: 'center' }); };
   $('catsearch').onclick = () => { go('list'); setTimeout(() => $('q').focus(), 200); };
