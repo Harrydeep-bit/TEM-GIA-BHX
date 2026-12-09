@@ -175,6 +175,7 @@ details summary::-webkit-details-marker{display:none}
 .scanov p{color:#fff;margin:0;font-size:15px}
 /* phần chỉ hiện theo loại tem */
 body[data-t="thuong"] .only:not(.t-thuong),body[data-t="km"] .only:not(.t-km),body[data-t="nep"] .only:not(.t-nep),body[data-t="combo"] .only:not(.t-combo){display:none!important}
+body[data-t="combo"][data-cbqr="1"] .cbmain{display:none!important}
 body[data-ks="giam"] .km-msg,body[data-ks="tang"] .km-giam,body:not([data-ks="msg"]) .km-xx{display:none!important}
 </style>
 </head>
@@ -289,6 +290,7 @@ body[data-ks="giam"] .km-msg,body[data-ks="tang"] .km-giam,body:not([data-ks="ms
         <div class="cbsug" id="cbsug"></div>
         <button class="btn gray" id="cbadd" type="button">+ Thêm dòng tự nhập</button>
         <div class="cbsum" id="cbsum"></div>
+        <label class="ck"><input type="checkbox" id="cbqr" checked> In mã QR của từng sản phẩm (thu ngân quét lần lượt từng mã)</label>
       </div>
       <div class="ft">
         <div class="fr"><span>Loại tem</span><select id="ttype"><option value="thuong">Tem thường (75 x 40 mm)</option><option value="km">Tem khuyến mãi</option><option value="nep">Tem nẹp dài (190 x 75 mm)</option><option value="combo">Tem combo / hộp quà (75 x 50 mm)</option></select></div>
@@ -312,12 +314,12 @@ body[data-ks="giam"] .km-msg,body[data-ks="tang"] .km-giam,body:not([data-ks="ms
         <div class="fr only t-combo"><span>Chữ trên đầu tem</span><input id="cbtitle" value="HỘP QUÀ TẾT"></div>
         <div class="fr only t-km t-combo"><span>Áp dụng từ ngày</span><input type="date" id="d1"></div>
         <div class="fr only t-km t-combo"><span>Đến ngày</span><input type="date" id="d2"></div>
-        <div class="fr only t-thuong t-km t-combo"><span>Mã SP / nội dung mã QR</span><input id="code" inputmode="numeric" placeholder="1053047000343"></div>
+        <div class="fr only t-thuong t-km t-combo cbmain"><span>Mã SP / nội dung mã QR</span><input id="code" inputmode="numeric" placeholder="1053047000343"></div>
         <div class="fr only t-thuong t-km t-combo"><span>Dòng vị trí (kệ, mâm…)</span><input id="loc" placeholder="K59 M1 VT3 TB4"></div>
       </div>
       <button class="btn soft only t-thuong t-nep" id="kcalc" type="button">Tự tính giá quy đổi theo tên SP</button>
       <div class="ckrow">
-        <label class="ck only t-thuong t-km t-combo"><input type="checkbox" id="qr" checked> In mã QR</label>
+        <label class="ck only t-thuong t-km t-combo cbmain"><input type="checkbox" id="qr" checked> In mã QR</label>
         <label class="ck only t-km km-xx"><input type="checkbox" id="xx" checked> In dòng Xuất xứ / PLU</label>
         <label class="ck only t-km"><input type="checkbox" id="stamp" checked> Ghi ngày giờ in</label>
         <label class="ck"><input type="checkbox" id="star" checked> Dấu ★ góc phải</label>
@@ -2707,7 +2709,7 @@ const pad = x => (x < 10 ? '0' : '') + x;
 const dmy = iso => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || ''); return m ? m[3] + '/' + m[2] + '/' + m[1] : ''; };
 let TYPE = 'thuong';
 const FIELDS = ['cbtitle', 'name', 'price', 'unit', 'cprice', 'cqty', 'kprice', 'kunit', 'km', 'd1', 'd2', 'code', 'loc', 'copies', 'kmstyle', 'kmsize', 'oprice', 'origin', 'plu'];
-const CHECKS = ['qr', 'stamp', 'star', 'xx'];
+const CHECKS = ['qr', 'stamp', 'star', 'xx', 'cbqr'];
 const SETS = ['pw', 'th', 'bold', 'feed', 'gap', 'cut', 'flip', 'printer', 'ip'];
 
 function form() {
@@ -2942,6 +2944,7 @@ function cutFit(x, text, size, maxW, minSize, w) {
   return { s, t };
 }
 function drawCombo(f, W) {
+  if (f.cbqr) return drawComboQR(f, W);
   const H = 50 * DPM, [c, x] = cv(W, H), price = num(f.price), unit = f.unit.trim() || 'Hộp', items = (f.cbitems || []).filter(o => o.n || num(o.p));
   const title = (f.cbtitle || '').trim().toUpperCase();
   let top = 12;
@@ -2972,6 +2975,37 @@ function drawCombo(f, W) {
   if (f.star) star(x, W, H);
   return c;
 }
+// tem combo có mã QR từng sản phẩm: mỗi SP một dòng (QR bên trái, tên + giá bên phải), tem dài ra theo số SP
+function drawComboQR(f, W) {
+  const price = num(f.price), unit = f.unit.trim() || 'Hộp', items = (f.cbitems || []).filter(o => o.n || num(o.p) || o.c);
+  const title = (f.cbtitle || '').trim().toUpperCase(), total = cbTotal(items), save = price && total > price;
+  const top = title ? 58 : 12, base = top + 98, nameOn = !!f.name.trim(), ROW = 92, ft = footer(f, true);
+  const y1 = base + (save ? 40 : 20) + (nameOn ? 30 : 0);
+  const H = Math.max(50 * DPM, Math.ceil(y1 + 8 + Math.max(1, items.length) * ROW + 26 + (ft ? 26 : 0) + 10));
+  const [c, x] = cv(W, H);
+  if (title) { font(x, 32, 700); const bw = Math.min(W - 40, x.measureText(title).width + 56); badge(x, (W - bw) / 2, 10, bw, 48, fit(x, title, 32, bw - 30, 700), title); }
+  if (save) { priceRight(x, W, base, price, unit, 108, 42, total, 38); font(x, 20, 400, FONT, 'italic'); x.fillText('(Tiết kiệm: ' + money(total - price) + 'đ)', 24, base + 24); }
+  else if (price) priceSplit(x, W, base, price, unit, 108, 44);
+  if (nameOn) { const r = cutFit(x, f.name.trim().toUpperCase(), 22, W - 44, 16, 700); x.fillText(r.t, 22, y1 - 10); }
+  x.fillRect(22, y1, W - 44, 2);
+  let y = y1 + 8;
+  items.forEach(o => {
+    const q = num(o.q) || 1, code = String(o.c || '').trim(), tx = 22 + 72 + 14, pr = num(o.p) ? money(num(o.p)) + 'đ' : '';
+    if (code) qrDraw(x, code, 22, y + 4, 72); else { font(x, 14, 400); x.strokeRect(24, y + 6, 68, 68); x.fillText('không mã', 28, y + 44); }
+    font(x, 21, 700); const pw = pr ? x.measureText(pr).width + 12 : 0; if (pr) x.fillText(pr, W - 22 - pw + 12, y + 26);
+    const head = (q > 1 ? 'x' + q + '  ' : '');
+    if (head) { font(x, 22, 700); x.fillText(head, tx, y + 26); }
+    font(x, 19, 400); const hw = head ? (font(x, 22, 700), x.measureText(head).width) : 0; font(x, 19, 400);
+    const ln = wrap(x, String(o.n || '').toUpperCase(), W - tx - 22 - pw - hw, 2), l2 = ln.length > 1 ? cutFit(x, ln.slice(1).join(' '), 19, W - tx - 22, 19, 400).t : '';
+    x.fillText(ln[0] || '', tx + hw, y + 26); if (l2) x.fillText(l2, tx, y + 49);
+    if (code) { font(x, 15, 400); x.fillText('Mã: ' + code + (q > 1 ? '  (quét ' + q + ' lần)' : ''), tx, y + 72); }
+    y += ROW;
+  });
+  font(x, 15, 400, FONT, 'italic'); center(x, 'Thu ngân: quét lần lượt từng mã QR ở trên', W, y + 18);
+  if (ft) { font(x, 16, 700); fit(x, ft, 16, W - 60, 700); center(x, ft, W, H - 12); }
+  if (f.star) star(x, W, H);
+  return c;
+}
 function renderCombo() {
   const box = $('cblist'); if (!box) return;
   box.innerHTML = CBI.length ? CBI.map((o, i) => '<div class="cbi" data-ix="' + i + '"><input class="cbn" data-k="n" value="' + esc(o.n || '') + '" placeholder="Tên sản phẩm"><div class="cbr"><button type="button" data-a="m">−</button><b>' + (num(o.q) || 1) + '</b><button type="button" data-a="p">+</button><input data-k="p" inputmode="numeric" value="' + esc(o.p || '') + '" placeholder="Giá lẻ (đồng)"><button type="button" class="x" data-a="x">×</button></div></div>').join('') : '<p class="hint">Chưa có sản phẩm. Anh gõ tên ở ô bên dưới để thêm, hoặc chọn nhiều sản phẩm ở danh sách rồi bấm “Tạo combo”.</p>';
@@ -2992,7 +3026,7 @@ function makeCombo(codes) {
   ['name', 'price', 'oprice', 'code', 'loc', 'km'].forEach(k => $(k).value = ''); $('unit').value = 'Hộp';
   if (!$('cbtitle').value.trim()) $('cbtitle').value = 'HỘP QUÀ TẾT';
   setType('combo', true); renderCombo(); draw();
-  show('msg', 'info', 'Đã tạo combo ' + CBI.length + ' sản phẩm, tổng giá lẻ ' + money(cbTotal()) + 'đ. Anh nhập giá combo, mã QR và ngày áp dụng rồi in.');
+  show('msg', 'info', 'Đã tạo combo ' + CBI.length + ' sản phẩm, tổng giá lẻ ' + money(cbTotal()) + 'đ. Tem sẽ in mã QR của từng sản phẩm để thu ngân quét. Anh nhập giá combo và ngày áp dụng rồi in.');
 }
 function render(f, W) { return f.type === 'combo' ? drawCombo(f, W) : f.type === 'km' ? drawKM(f, W) : f.type === 'nep' ? drawNep(f, W) : drawThuong(f, W); }
 // tem nẹp vẽ nằm ngang, xoay dọc để in theo cuộn giấy
@@ -3095,7 +3129,8 @@ function draw() {
   out.width = c.width; out.height = c.height; out.getContext('2d').drawImage(c, 0, 0);
   out.style.width = f.type === 'nep' ? '100%' : Math.min(100, 75 / 1.1) + '%';
   document.body.dataset.ks = f.kmstyle;
-  $('pvhint').textContent = f.type === 'combo' ? 'Tem combo / hộp quà 75 × 50 mm. Chữ đen trên nền trắng như khi in.' : f.type === 'nep' ? 'Tem nẹp 190 × 75 mm, máy sẽ in dọc theo cuộn giấy.' : (f.type === 'km' ? 'Tem khuyến mãi 75 × ' + (f.kmsize === '40' ? 40 : 50) + ' mm.' : 'Tem thường 75 × 40 mm.') + ' Chữ đen trên nền trắng như khi in.';
+  document.body.dataset.cbqr = f.cbqr ? 1 : 0;
+  $('pvhint').textContent = f.type === 'combo' ? 'Tem combo / hộp quà 75 × ' + Math.round(c.height / DPM) + ' mm' + (f.cbqr ? ' (tự dài theo số sản phẩm)' : '') + '. Chữ đen trên nền trắng như khi in.' : f.type === 'nep' ? 'Tem nẹp 190 × 75 mm, máy sẽ in dọc theo cuộn giấy.' : (f.type === 'km' ? 'Tem khuyến mãi 75 × ' + (f.kmsize === '40' ? 40 : 50) + ' mm.' : 'Tem thường 75 × 40 mm.') + ' Chữ đen trên nền trắng như khi in.';
   renderHead();
   LS.set('tem_form', f); LS.set('tem_sets', s);
 }
