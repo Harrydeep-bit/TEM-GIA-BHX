@@ -176,6 +176,7 @@ details summary::-webkit-details-marker{display:none}
 /* phần chỉ hiện theo loại tem */
 body[data-t="thuong"] .only:not(.t-thuong),body[data-t="km"] .only:not(.t-km),body[data-t="nep"] .only:not(.t-nep),body[data-t="combo"] .only:not(.t-combo){display:none!important}
 body[data-t="combo"][data-cbqr="1"] .cbmain{display:none!important}
+body[data-t="nep"][data-nnote="1"] .np{display:none!important}
 body[data-ks="giam"] .km-msg,body[data-ks="tang"] .km-giam,body:not([data-ks="msg"]) .km-xx{display:none!important}
 </style>
 </head>
@@ -293,14 +294,15 @@ body[data-ks="giam"] .km-msg,body[data-ks="tang"] .km-giam,body:not([data-ks="ms
         <label class="ck"><input type="checkbox" id="cbqr" checked> In mã QR của từng sản phẩm (thu ngân quét lần lượt từng mã)</label>
       </div>
       <div class="ft">
+        <label class="ck only t-nep" style="margin:4px 0 10px"><input type="checkbox" id="nnote"> Tem ghi chú tự do (chỉ chữ tôi nhập, không in sản phẩm hay giá)</label>
         <div class="fr"><span>Loại tem</span><select id="ttype"><option value="thuong">Tem thường (75 x 40 mm)</option><option value="km">Tem khuyến mãi</option><option value="nep">Tem nẹp dài (190 x 75 mm)</option><option value="combo">Tem combo / hộp quà (75 x 50 mm)</option></select></div>
         <div class="fr"><span id="lname">Tên sản phẩm</span><textarea id="name" placeholder="MÌ KOKOMI ĐẠI TÔM CHUA CAY GÓI 90GR"></textarea></div>
-        <div class="fr"><span id="lprice">Giá bán (đồng)</span><input id="price" inputmode="numeric" placeholder="4900"></div>
-        <div class="fr"><span>Đơn vị</span><input id="unit" value="Gói"></div>
-        <div class="fr only t-thuong t-nep"><span>Giá 1 thùng (đồng, để trống nếu không có)</span><input id="cprice" inputmode="numeric" placeholder="140000"></div>
+        <div class="fr np"><span id="lprice">Giá bán (đồng)</span><input id="price" inputmode="numeric" placeholder="4900"></div>
+        <div class="fr np"><span>Đơn vị</span><input id="unit" value="Gói"></div>
+        <div class="fr only t-thuong t-nep np"><span>Giá 1 thùng (đồng, để trống nếu không có)</span><input id="cprice" inputmode="numeric" placeholder="140000"></div>
         <div class="fr only t-thuong"><span>Số đơn vị / thùng (để tính tiết kiệm)</span><input id="cqty" inputmode="numeric" placeholder="30"></div>
-        <div class="fr only t-thuong t-nep"><span>Giá quy đổi (vd giá 1 Kg; trống thì không in)</span><input id="kprice" inputmode="numeric" placeholder="35800"></div>
-        <div class="fr only t-thuong t-nep"><span>Tính theo</span><input id="kunit" value="Kg" placeholder="Kg, Lít, 100g…"></div>
+        <div class="fr only t-thuong t-nep np"><span>Giá quy đổi (vd giá 1 Kg; trống thì không in)</span><input id="kprice" inputmode="numeric" placeholder="35800"></div>
+        <div class="fr only t-thuong t-nep np"><span>Tính theo</span><input id="kunit" value="Kg" placeholder="Kg, Lít, 100g…"></div>
         <div class="fr only t-km"><span>Kiểu tem khuyến mãi</span><select id="kmstyle">
           <option value="msg">Khuyến mại + thông điệp</option>
           <option value="giam">Khuyến mại giảm giá (giá cũ gạch ngang)</option>
@@ -2709,7 +2711,7 @@ const pad = x => (x < 10 ? '0' : '') + x;
 const dmy = iso => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || ''); return m ? m[3] + '/' + m[2] + '/' + m[1] : ''; };
 let TYPE = 'thuong';
 const FIELDS = ['cbtitle', 'name', 'price', 'unit', 'cprice', 'cqty', 'kprice', 'kunit', 'km', 'd1', 'd2', 'code', 'loc', 'copies', 'kmstyle', 'kmsize', 'oprice', 'origin', 'plu'];
-const CHECKS = ['qr', 'stamp', 'star', 'xx', 'cbqr'];
+const CHECKS = ['qr', 'stamp', 'star', 'xx', 'cbqr', 'nnote'];
 const SETS = ['pw', 'th', 'bold', 'feed', 'gap', 'cut', 'flip', 'printer', 'ip'];
 
 function form() {
@@ -2924,7 +2926,28 @@ function drawTang(f, W, H0) {
   if (f.star) star(x, W, H);
   return c;
 }
+// tem dài ghi chú tự do: mỗi dòng trong ô là một ý, cỡ chữ tự chọn để vừa tem
+function drawNote(f, W) {
+  const L = 190 * DPM, H = W, [c, x] = cv(L, H);
+  const paras = String(f.name || '').split(/\n/).map(t => t.trim()).filter(Boolean);
+  const maxW = L - 140, maxH = H - 80;
+  let best = null;
+  for (let sz = 110; sz >= 20; sz -= 2) {
+    font(x, sz, 400);
+    const lines = [];
+    paras.forEach(p => wrap(x, p, maxW).forEach(l => lines.push(l)));
+    const lh = Math.round(sz * 1.25);
+    if (lines.length * lh <= maxH || sz === 20) { best = { sz, lines, lh }; break; }
+  }
+  if (!best) return c;
+  font(x, best.sz, 400);
+  const top = (H - best.lines.length * best.lh) / 2 + best.sz * 0.8;
+  best.lines.forEach((l, i) => center(x, l, L, top + i * best.lh));
+  if (f.star) star(x, L, H);
+  return c;
+}
 function drawNep(f, W) {
+  if (f.nnote) return drawNote(f, W);
   const L = 190 * DPM, H = W, [c, x] = cv(L, H), price = num(f.price), cp = num(f.cprice), unit = f.unit.trim() || 'Gói';
   const nm = wrapFit(x, f.name.toUpperCase(), 48, L - 120, 2, 400);
   font(x, nm.size, 400); nm.lines.forEach((l, i) => center(x, l, L, 62 + i * (nm.size + 6)));
@@ -3130,7 +3153,10 @@ function draw() {
   out.style.width = f.type === 'nep' ? '100%' : Math.min(100, 75 / 1.1) + '%';
   document.body.dataset.ks = f.kmstyle;
   document.body.dataset.cbqr = f.cbqr ? 1 : 0;
-  $('pvhint').textContent = f.type === 'combo' ? 'Tem combo / hộp quà 75 × ' + Math.round(c.height / DPM) + ' mm' + (f.cbqr ? ' (tự dài theo số sản phẩm)' : '') + '. Chữ đen trên nền trắng như khi in.' : f.type === 'nep' ? 'Tem nẹp 190 × 75 mm, máy sẽ in dọc theo cuộn giấy.' : (f.type === 'km' ? 'Tem khuyến mãi 75 × ' + (f.kmsize === '40' ? 40 : 50) + ' mm.' : 'Tem thường 75 × 40 mm.') + ' Chữ đen trên nền trắng như khi in.';
+  document.body.dataset.nnote = f.nnote ? 1 : 0;
+  if (f.type === 'nep' && f.nnote) { $('lname').textContent = 'Nội dung ghi chú (Enter để xuống dòng)'; $('name').placeholder = 'vd: HÀNG KHÔNG BÁN CHO KHÁCH DƯỚI 18 TUỔI'; }
+  else if (f.type !== 'combo') { $('lname').textContent = 'Tên sản phẩm'; $('name').placeholder = 'MÌ KOKOMI ĐẠI TÔM CHUA CAY GÓI 90GR'; }
+  $('pvhint').textContent = f.type === 'combo' ? 'Tem combo / hộp quà 75 × ' + Math.round(c.height / DPM) + ' mm' + (f.cbqr ? ' (tự dài theo số sản phẩm)' : '') + '. Chữ đen trên nền trắng như khi in.' : f.type === 'nep' ? (f.nnote ? 'Tem ghi chú 190 × 75 mm, chỉ có chữ bạn nhập.' : 'Tem nẹp 190 × 75 mm, máy sẽ in dọc theo cuộn giấy.') : (f.type === 'km' ? 'Tem khuyến mãi 75 × ' + (f.kmsize === '40' ? 40 : 50) + ' mm.' : 'Tem thường 75 × 40 mm.') + ' Chữ đen trên nền trắng như khi in.';
   renderHead();
   LS.set('tem_form', f); LS.set('tem_sets', s);
 }
